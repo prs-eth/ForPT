@@ -1,0 +1,16 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Compiled extensions
+libs/*/build/
+
+# Data, experiments and checkpoints
+data/
+exp/
+weights/
+
+# Logs and core dumps
+*.log
+core_*
