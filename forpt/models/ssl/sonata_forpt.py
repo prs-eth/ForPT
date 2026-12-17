@@ -1,8 +1,17 @@
 """
-Sonata v1m1 Base
+Self-distillation pretraining for ForPT.
 
-Self-distillation pretraining framework, used here as the SSL objective for the
-ForPT forest-pretrained models.
+Adapted from Sonata v1m1 (Wu et al., "Sonata: Self-Supervised Learning of
+Reliable Point Representations", CVPR 2025), Pointcept
+(https://github.com/Pointcept/Pointcept, MIT licence), which in turn follows
+the DINOv2 objective, adapted to point clouds.
+
+Changes in ForPT:
+- backbone-agnostic use with a LitePT encoder (set in the config, e.g.
+  configs/00_ssl_pretrain/pretrain-forpt.py);
+- mask size, mask ratio, teacher temperature and teacher momentum are kept
+  at their initial values: the per-step schedules are disabled;
+- pointops is imported lazily, so inference does not need it.
 """
 
 from itertools import chain
@@ -15,7 +24,6 @@ import torch.distributed as dist
 import torch_scatter
 from timm.layers import trunc_normal_
 
-import pointops
 from forpt.models.utils.structure import Point
 from forpt.models.builder import MODELS, build_model
 from forpt.models.modules import PointModel
@@ -68,8 +76,8 @@ class OnlineCluster(nn.Module):
         return similarity
 
 
-@MODELS.register_module("Sonata-v1m1")
-class Sonata(PointModel):
+@MODELS.register_module("Sonata-ForPT")
+class SonataForPT(PointModel):
     def __init__(
         self,
         backbone,
@@ -101,7 +109,7 @@ class Sonata(PointModel):
         up_cast_level=2,
         up_cast_level_infer=2
     ):
-        super(Sonata, self).__init__()
+        super(SonataForPT, self).__init__()
         self.mask_loss_weight = mask_loss_weight
         self.roll_mask_loss_weight = roll_mask_loss_weight
         self.unmask_loss_weight = unmask_loss_weight
@@ -319,6 +327,8 @@ class Sonata(PointModel):
         view2_coord,
         view2_offset,
     ):
+        import pointops  # CUDA extension, only needed for pretraining
+
         index2, distance = pointops.knn_query(
             1,
             view2_coord.float(),

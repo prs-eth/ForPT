@@ -19,7 +19,7 @@ save_path = "exp/00_ssl_pretrain/pretrain-forpt"
 aux = False
 # model settings
 model = dict(
-    type="Sonata-v1m1",
+    type="Sonata-ForPT",
     # backbone - student & teacher
     backbone=dict(
         type="LitePT-v1m2",
