@@ -38,8 +38,6 @@ All data should be placed in `ForPT/data`, organized as expected by the configs:
 
 ```
 ForPT/data/
-├── forpt_ssl_corpus/              # unlabeled pretraining corpus (ALS / ULS / MLS)
-│   └── knn_track/                 # labeled subset for kNN evaluation during pretraining
 ├── forinstancev2_sem/             # FOR-instanceV2 (semantic segmentation)
 │   ├── train/ val/ test/
 │   └── train_{5,10,20,50}.txt     # label-efficient training subsets
@@ -54,12 +52,10 @@ ForPT/data/
     └── train_{5,10,20,50}p.txt    # label-efficient training subsets
 ```
 
-We provide the preprocessed datasets on Hugging Face:
+We provide the preprocessed datasets on Hugging Face. To process the data yourself from the original releases instead, see [data_processing.md](data_processing.md).
 
-<!-- TODO: ForPT corpus and FOR-instanceV2 instance segmentation download links -->
 | Dataset | Task | Download | Local folder |
 |:-|:-|:-:|:-|
-| ForPT corpus | Self-supervised pretraining | - | `forpt_ssl_corpus` |
 | FOR-instanceV2 | Semantic segmentation | [prs-eth/forpt-forinstancev2-sem](https://huggingface.co/datasets/prs-eth/forpt-forinstancev2-sem) | `forinstancev2_sem` |
 | | Instance segmentation | - | `forinstancev2_ins` |
 | FOR-species20K | Species classification | [prs-eth/forpt-forspecies20k](https://huggingface.co/datasets/prs-eth/forpt-forspecies20k) | `forspecies20k` |
@@ -133,6 +129,8 @@ We pretrain on 16 nodes with 4 GPUs each. On a SLURM cluster, launch the script 
 srun --nodes=16 --ntasks-per-node=1 sh scripts/train.sh -g 4 -m 16 -d 00_ssl_pretrain -c pretrain-forpt -n pretrain-forpt
 ```
 `batch_size` in the configs is the total across all GPUs, so running on fewer GPUs increases the batch per GPU.
+
+The pretraining data is not released. To pretrain on your own unlabeled scans, set `data_root` in [`pretrain-forpt.py`](configs/00_ssl_pretrain/pretrain-forpt.py).
 
 All downstream experiments use a single node with 4 GPUs.
 
