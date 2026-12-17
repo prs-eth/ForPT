@@ -82,7 +82,11 @@ class TesterBase:
     def build_test_loader(self):
         test_dataset = build_dataset(self.cfg.data.test)
         if comm.get_world_size() > 1:
-            test_sampler = torch.utils.data.distributed.DistributedSampler(test_dataset)
+            # Every sample is tested exactly once: DistributedSampler would pad the
+            # dataset with duplicates to split it evenly across GPUs.
+            test_sampler = list(
+                range(comm.get_rank(), len(test_dataset), comm.get_world_size())
+            )
         else:
             test_sampler = None
         test_loader = torch.utils.data.DataLoader(
@@ -139,10 +143,8 @@ class SemSegSimpleTester(TesterBase):
                 self.cfg.data.num_classes,
                 self.cfg.data.ignore_index,
             )
-            if comm.get_world_size() > 1:
-                dist.all_reduce(intersection)
-                dist.all_reduce(union)
-                dist.all_reduce(target)
+            # GPUs may test different numbers of scenes, so the counts are summed
+            # across GPUs once, after the loop; the progress shows this GPU's scenes.
             intersection, union, target = (
                 intersection.cpu().numpy(),
                 union.cpu().numpy(),
@@ -175,14 +177,20 @@ class SemSegSimpleTester(TesterBase):
                 )
             )
 
-        iou_class = intersection_meter.sum / (union_meter.sum + 1e-10)
-        accuracy_class = intersection_meter.sum / (target_meter.sum + 1e-10)
+        sums = np.stack([intersection_meter.sum, union_meter.sum, target_meter.sum])
+        if comm.get_world_size() > 1:
+            sums = torch.from_numpy(sums).cuda()
+            dist.all_reduce(sums)
+            sums = sums.cpu().numpy()
+        intersection_sum, union_sum, target_sum = sums
+        iou_class = intersection_sum / (union_sum + 1e-10)
+        accuracy_class = intersection_sum / (target_sum + 1e-10)
         mIoU = np.mean(iou_class)
         mAcc = np.mean(accuracy_class)
-        allAcc = sum(intersection_meter.sum) / (sum(target_meter.sum) + 1e-10)
+        allAcc = sum(intersection_sum) / (sum(target_sum) + 1e-10)
 
         logger.info(
-            "Val result: mIoU/mAcc/allAcc {:.4f}/{:.4f}/{:.4f}".format(
+            "Test result: mIoU/mAcc/allAcc {:.4f}/{:.4f}/{:.4f}".format(
                 mIoU, mAcc, allAcc
             )
         )
@@ -196,7 +204,8 @@ class SemSegSimpleTester(TesterBase):
                 )
             )
         logger.info("<<<<<<<<<<<<<<<<< End Evaluation <<<<<<<<<<<<<<<<<")
-        if self.cfg.enable_wandb and comm.is_main_process():
+        # wandb runs only when testing at the end of training, not with tools/test.py
+        if self.cfg.enable_wandb and comm.is_main_process() and wandb.run is not None:
             log_dict = {
                 "test/mIoU": mIoU,
                 "test/mAcc": mAcc,
@@ -225,10 +234,8 @@ class ClsTesterSubmit(TesterBase):
         self.model.eval()
 
         class_names = self.cfg.data.names  # list indexed by class id
-        dataset = self.test_loader.dataset
 
-        predictions = []  # list of (sample_name, pred_class_name)
-        sample_idx = 0
+        predictions = []  # list of (tree_id, pred_class_name)
 
         for i, input_dict in enumerate(self.test_loader):
             for key in input_dict.keys():
@@ -240,10 +247,9 @@ class ClsTesterSubmit(TesterBase):
             preds = output_dict["cls_logits"].max(1)[1].cpu().numpy()
             batch_time.update(time.time() - end)
 
-            for pred in preds:
-                tree_id = input_dict["tree_id"].item()
+            # one tree ID per sample of the batch
+            for tree_id, pred in zip(input_dict["tree_id"].tolist(), preds):
                 predictions.append((tree_id, class_names[pred]))
-                sample_idx += 1
 
             logger.info(
                 "Test: [{}/{}] Batch {batch_time.val:.3f} ({batch_time.avg:.3f})".format(
@@ -255,9 +261,6 @@ class ClsTesterSubmit(TesterBase):
         if comm.get_world_size() > 1:
             all_predictions = comm.all_gather(predictions)
             predictions = [item for rank_preds in all_predictions for item in rank_preds]
-            # DistributedSampler pads the dataset to be evenly divisible across ranks;
-            # drop the duplicated tail entries introduced by that padding.
-            predictions = predictions[: len(dataset)]
 
         if not comm.is_main_process():
             return
@@ -359,13 +362,14 @@ class RegTesterSubmit(TesterBase):
             dist.all_reduce(sum_y2)
             dist.all_reduce(count)
             all_predictions = comm.all_gather(predictions)
-            # DistributedSampler pads the dataset to be evenly divisible; dedupe by
-            # sample_id since padding duplicates are identical predictions.
+            # each sample is tested on exactly one GPU; keyed by sample_id as a safeguard
             merged = {}
             for rank_preds in all_predictions:
                 for sample_id, pred, tgt, sp in rank_preds:
                     merged.setdefault(sample_id, (pred, tgt, sp))
-            predictions = [(sid, v[0], v[1], v[2]) for sid, v in merged.items()]
+            # rows in the order of the metadata CSV, as on a single GPU
+            order = [item[2] for item in dataset.data_list]  # sampleIDs
+            predictions = [(sid, *merged[sid]) for sid in order if sid in merged]
 
         n = count.item()
         mse = (sum_sq_err / count).item() if n > 0 else float("nan")
@@ -387,7 +391,7 @@ class RegTesterSubmit(TesterBase):
                     mse, rmse, mae, mbe, r2
                 )
             )
-            if self.cfg.enable_wandb:
+            if self.cfg.enable_wandb and wandb.run is not None:
                 wandb.log(
                     {
                         "test/MSE": mse,
@@ -419,7 +423,7 @@ class RegTesterSubmit(TesterBase):
         if has_reference:
             plot_path = self.plot_pred_vs_ref(predictions, rmse, mbe, r2, save_path)
             logger.info(f"Scatter plot saved to: {plot_path}")
-            if self.cfg.enable_wandb:
+            if self.cfg.enable_wandb and wandb.run is not None:
                 wandb.log({"test/pred_vs_ref": wandb.Image(plot_path)})
 
         logger.info("<<<<<<<<<<<<<<<<< End Evaluation <<<<<<<<<<<<<<<<<")

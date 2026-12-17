@@ -66,7 +66,8 @@ echo "Config: $CONFIG"
 echo "GPU Num: $NUM_GPU"
 echo "Machine Num: $NUM_MACHINE"
 
-if [ -n "$SLURM_NODELIST" ]; then
+# Multi-node runs need the address of the first node; a single node uses "auto".
+if [ -n "$SLURM_NODELIST" ] && [ "$NUM_MACHINE" -gt 1 ]; then
   MASTER_HOSTNAME=$(scontrol show hostname "$SLURM_NODELIST" | head -n 1)
   MASTER_ADDR=$(getent hosts "$MASTER_HOSTNAME" | awk '{ print $1 }')
   MASTER_PORT=$((10000 + 0x$(echo -n "${DATASET}/${EXP_NAME}" | md5sum | cut -c 1-4 | awk '{print $1}') % 20000))
@@ -75,34 +76,34 @@ fi
 
 echo "Dist URL: $DIST_URL"
 
+# A new run is saved to ${EXP_DIR}_<time>. To resume it, pass that name with
+# its time suffix, e.g. -n semseg-forpt-ft-p100_2026-01-01-12-00-00 -r true.
 EXP_DIR=exp/${DATASET}/${EXP_NAME}
-MODEL_DIR=${EXP_DIR}/model
-CODE_DIR=${EXP_DIR}/code
 CONFIG_DIR=configs/${DATASET}/${CONFIG}.py
 
-
-echo " =========> CREATE EXP DIR <========="
-echo "Experiment dir: $ROOT_DIR/$EXP_DIR"
-if [ "${RESUME}" = true ] && [ -d "$EXP_DIR" ]
+if [ "${RESUME}" = true ]
 then
+  if [ ! -f "${EXP_DIR}/model/model_last.pth" ]
+  then
+    echo "Cannot resume: ${EXP_DIR}/model/model_last.pth not found"
+    exit 1
+  fi
+  echo "Resuming run in: $ROOT_DIR/$EXP_DIR"
   CONFIG_DIR=${EXP_DIR}/config.py
-  WEIGHT=$MODEL_DIR/model_last.pth
+  WEIGHT=${EXP_DIR}/model/model_last.pth
 else
-  RESUME=false
-  mkdir -p "$MODEL_DIR" "$CODE_DIR"
-  cp -r scripts tools forpt "$CODE_DIR"
+  echo "Experiment dir: $ROOT_DIR/${EXP_DIR}_<time>"
 fi
 
 echo "Loading config in:" $CONFIG_DIR
-export PYTHONPATH=./$CODE_DIR
-echo "Running code in: $CODE_DIR"
+export PYTHONPATH=.
 
 
 echo " =========> RUN TASK <========="
 
 if [ "${WEIGHT}" = "None" ]
 then
-    $PYTHON "$CODE_DIR"/tools/$TRAIN_CODE \
+    $PYTHON tools/$TRAIN_CODE \
     --config-file "$CONFIG_DIR" \
     --num-gpus "$NUM_GPU" \
     --num-machines "$NUM_MACHINE" \
@@ -110,7 +111,7 @@ then
     --dist-url ${DIST_URL} \
     --options save_path="$EXP_DIR"
 else
-    $PYTHON "$CODE_DIR"/tools/$TRAIN_CODE \
+    $PYTHON tools/$TRAIN_CODE \
     --config-file "$CONFIG_DIR" \
     --num-gpus "$NUM_GPU" \
     --num-machines "$NUM_MACHINE" \

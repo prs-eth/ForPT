@@ -116,7 +116,7 @@ hf download prs-eth/ForPT --local-dir weights --exclude ".gitattributes" --exclu
 
 ## Training
 
-Configs are grouped by task under `configs/`. The `-d` flag of `scripts/train.sh` selects the config folder, and experiments are saved to `exp/${FOLDER}/${EXP_NAME}`.
+Configs are grouped by task under `configs/`. The `-d` flag of `scripts/train.sh` selects the config folder, and experiments are saved to `exp/${FOLDER}/${EXP_NAME}_<time>`, where `<time>` is the start time of the run. To resume an interrupted run from its last checkpoint, pass its full name and `-r true`, e.g. `-n semseg-forpt-ft-p100_2026-01-01-12-00-00 -r true`.
 
 Config names follow the pattern `{task}-{init}-{protocol}-{labels}`:
 - **Initialization and protocol**
@@ -169,6 +169,45 @@ sh scripts/train.sh -g 4 -d 04_forage -c age-forpt-ft-p100 -n age-forpt-ft-p100
 ```
 
 To run another protocol or label fraction, change the config name, e.g. `-c semseg-forpt-lin-p010` for linear probing with 10% of the labels.
+
+
+## Testing
+
+`scripts/test.sh` evaluates a checkpoint on the test set. It takes the same `-d`, `-c` and `-n` flags as `scripts/train.sh`, and `-w` is the checkpoint path. Results are written to `exp/${FOLDER}/${EXP_NAME}_<time>/`, with the log in `test.log`. To test the released checkpoints, first download them into `weights/` (see [Model Zoo](#model-zoo)).
+
+### Semantic segmentation (FOR-instanceV2)
+```shell
+# LitePT-scratch
+sh scripts/test.sh -g 1 -d 01_forinstancev2_sem -c semseg-litepts-scratch-p100 -n semseg-litepts-scratch-p100-test -w weights/01_forinstancev2_sem/semseg-litepts-scratch-p100/model/model_best.pth
+# ForPT-linear probing
+sh scripts/test.sh -g 1 -d 01_forinstancev2_sem -c semseg-forpt-lin-p100 -n semseg-forpt-lin-p100-test -w weights/01_forinstancev2_sem/semseg-forpt-lin-p100/model/model_best.pth
+# ForPT-decoder probing
+sh scripts/test.sh -g 1 -d 01_forinstancev2_sem -c semseg-forpt-dec-p100 -n semseg-forpt-dec-p100-test -w weights/01_forinstancev2_sem/semseg-forpt-dec-p100/model/model_best.pth
+# ForPT-finetune
+sh scripts/test.sh -g 1 -d 01_forinstancev2_sem -c semseg-forpt-ft-p100 -n semseg-forpt-ft-p100-test -w weights/01_forinstancev2_sem/semseg-forpt-ft-p100/model/model_best.pth
+```
+
+### Species classification (FOR-species20K)
+```shell
+# LitePT-scratch
+sh scripts/test.sh -g 1 -d 03_forspecies20k -c cls-litepts-scratch-allpts -n cls-litepts-scratch-allpts-test -w weights/03_forspecies20k/cls-litepts-scratch-allpts/model/model_last.pth
+# ForPT-linear probing
+sh scripts/test.sh -g 1 -d 03_forspecies20k -c cls-forpt-lin-allpts -n cls-forpt-lin-allpts-test -w weights/03_forspecies20k/cls-forpt-lin-allpts/model/model_last.pth
+# ForPT-finetune
+sh scripts/test.sh -g 1 -d 03_forspecies20k -c cls-forpt-ft-allpts -n cls-forpt-ft-allpts-test -w weights/03_forspecies20k/cls-forpt-ft-allpts/model/model_last.pth
+```
+The test labels of FOR-species20K are not public, so no metrics are computed. The predicted species of the 2,255 test trees are written to `result/predictions_test.csv` (columns `treeID,predicted_species`), together with a zipped copy, `result/predictions_test.zip`.
+
+### Age regression (FORage)
+```shell
+# LitePT-scratch
+sh scripts/test.sh -g 1 -d 04_forage -c age-litepts-scratch-p100 -n age-litepts-scratch-p100-test -w weights/04_forage/age-litepts-scratch-p100/model/model_best.pth
+# ForPT-linear probing
+sh scripts/test.sh -g 1 -d 04_forage -c age-forpt-lin-p100 -n age-forpt-lin-p100-test -w weights/04_forage/age-forpt-lin-p100/model/model_best.pth
+# ForPT-finetune
+sh scripts/test.sh -g 1 -d 04_forage -c age-forpt-ft-p100 -n age-forpt-ft-p100-test -w weights/04_forage/age-forpt-ft-p100/model/model_best.pth
+```
+The test ages of FORage are hidden, so no metrics are computed. The predicted ages of the 254 test trees are written to `result/predictions_test.csv` (columns `sampleID,age_pred`), together with `result/predictions_test.zip`, which can be submitted to the FORage benchmark on Codabench for scoring.
 
 
 ## Checklist

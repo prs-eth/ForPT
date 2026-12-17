@@ -59,7 +59,8 @@ echo "Dataset: $DATASET"
 echo "GPU Num: $NUM_GPU"
 echo "Machine Num: $NUM_MACHINE"
 
-if [ -n "$SLURM_NODELIST" ]; then
+# Multi-node runs need the address of the first node; a single node uses "auto".
+if [ -n "$SLURM_NODELIST" ] && [ "$NUM_MACHINE" -gt 1 ]; then
   MASTER_HOSTNAME=$(scontrol show hostname "$SLURM_NODELIST" | head -n 1)
   MASTER_ADDR=$(getent hosts "$MASTER_HOSTNAME" | awk '{ print $1 }')
   MASTER_PORT=$((10000 + 0x$(echo -n "${DATASET}/${EXP_NAME}" | md5sum | cut -c 1-4 | awk '{print $1}') % 20000))
@@ -70,8 +71,6 @@ echo "Dist URL: $DIST_URL"
 
 EXP_DIR=exp/${DATASET}/${EXP_NAME}
 MODEL_DIR=${EXP_DIR}/model
-CODE_DIR=${EXP_DIR}/code
-CONFIG_DIR=${EXP_DIR}/config.py
 
 if [ "${CONFIG}" = "None" ]
 then
@@ -80,19 +79,24 @@ else
     CONFIG_DIR=configs/${DATASET}/${CONFIG}.py
 fi
 
+# -w is either a checkpoint name in ${MODEL_DIR} (e.g. model_best) or a path to a
+# .pth file (e.g. a released checkpoint in weights/)
+case "${WEIGHT}" in
+  *.pth) WEIGHT_PATH=${WEIGHT} ;;
+  *) WEIGHT_PATH=${MODEL_DIR}/${WEIGHT}.pth ;;
+esac
+echo "Loading weight in:" $WEIGHT_PATH
+
 echo "Loading config in:" $CONFIG_DIR
-#export PYTHONPATH=./$CODE_DIR
 export PYTHONPATH=./
-echo "Running code in: $CODE_DIR"
 
 
 echo " =========> RUN TASK <========="
 
-#$PYTHON -u "$CODE_DIR"/tools/$TEST_CODE \
 $PYTHON -u tools/$TEST_CODE \
   --config-file "$CONFIG_DIR" \
   --num-gpus "$NUM_GPU" \
   --num-machines "$NUM_MACHINE" \
   --machine-rank ${SLURM_NODEID:-0} \
   --dist-url ${DIST_URL} \
-  --options save_path="$EXP_DIR" weight="${MODEL_DIR}"/"${WEIGHT}".pth
+  --options save_path="$EXP_DIR" weight="${WEIGHT_PATH}"

@@ -1,6 +1,5 @@
 import os
 import numpy as np
-import pointops
 import torch
 from torch.utils.data import Dataset
 from copy import deepcopy
@@ -65,6 +64,8 @@ class ForSpecies20KDataset(Dataset):
             data = np.loadtxt(data_path, delimiter=",").astype(np.float32)
             if self.num_point is not None:
                 if self.uniform_sampling:
+                    import pointops  # CUDA extension, only needed to build the caches
+
                     with torch.no_grad():
                         mask = pointops.farthest_point_sampling(
                             torch.tensor(data).float().cuda(),

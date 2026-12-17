@@ -246,25 +246,23 @@ class Trainer(TrainerBase):
         self.logger.info(f"Tensorboard writer logging dir: {self.cfg.save_path}")
         if self.cfg.enable_wandb and comm.is_main_process():
             tag, name = Path(self.cfg.save_path).parts[-2:]
-            if self.cfg.resume:
-                wandb.init(
-                    project=self.cfg.wandb_project,
-                    name=f"{tag}/{name}",
-                    tags=[tag],
-                    id=self.cfg.wandb_id,
-                    dir=self.cfg.save_path,
-                    settings=wandb.Settings(api_key=self.cfg.wandb_key),
-                    config=self.cfg,
+            # The wandb ID is set when the run starts and stored in its config.py,
+            # so a resumed run continues the same wandb run.
+            wandb_id = getattr(self.cfg, "wandb_id", None)
+            if self.cfg.resume and wandb_id is None:
+                self.logger.warning(
+                    "No wandb_id in the config of this run: logging to a new wandb run."
                 )
-            else:
-                wandb.init(
-                    project=self.cfg.wandb_project,
-                    name=f"{tag}/{name}",
-                    tags=[tag],
-                    dir=self.cfg.save_path,
-                    settings=wandb.Settings(api_key=self.cfg.wandb_key),
-                    config=self.cfg,
-                )
+            wandb.init(
+                project=self.cfg.wandb_project,
+                name=f"{tag}/{name}",
+                tags=[tag],
+                id=wandb_id,
+                resume="allow" if wandb_id is not None else None,
+                dir=self.cfg.save_path,
+                settings=wandb.Settings(api_key=self.cfg.wandb_key),
+                config=self.cfg,
+            )
         return writer
 
     def build_train_loader(self):

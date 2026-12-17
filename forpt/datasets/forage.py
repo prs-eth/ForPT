@@ -1,7 +1,8 @@
 import os
+import pickle
+import types
 import numpy as np
 import pandas as pd
-import pointops
 import torch
 from torch.utils.data import Dataset
 from copy import deepcopy
@@ -9,6 +10,26 @@ from copy import deepcopy
 from forpt.utils.logger import get_root_logger
 from .builder import DATASETS
 from .transform import Compose
+
+
+class _NumpyCompatUnpickler(pickle.Unpickler):
+    """Reads pickles written with numpy >= 2 under numpy 1.x: numpy 2 renamed the
+    module ``numpy.core`` to ``numpy._core``, which numpy 1.x does not have."""
+
+    def find_class(self, module, name):
+        if module.startswith("numpy._core") and not hasattr(np, "_core"):
+            module = "numpy.core" + module[len("numpy._core"):]
+        return super().find_class(module, name)
+
+
+_numpy_compat_pickle = types.ModuleType("numpy_compat_pickle")
+_numpy_compat_pickle.Unpickler = _NumpyCompatUnpickler
+_numpy_compat_pickle.load = lambda f, **kw: _NumpyCompatUnpickler(f, **kw).load()
+
+
+def load_record(path):
+    """Load a ``.pth`` record of point clouds, saved with any numpy version."""
+    return torch.load(path, pickle_module=_numpy_compat_pickle, weights_only=False)
 
 @DATASETS.register_module()
 class ForAgeDataset(Dataset):
@@ -130,7 +151,7 @@ class ForAgeDataset(Dataset):
         # self.data_cache = {}
         if os.path.isfile(record_path):
             logger.info(f"Loading record: {record_name} ...")
-            self.data_cache = torch.load(record_path)
+            self.data_cache = load_record(record_path)
         else:
             logger.info(f"Preparing record: {record_name} ...")
             self.data_cache = {}
@@ -187,6 +208,8 @@ class ForAgeDataset(Dataset):
         if self.num_point is not None and len(coord) > self.num_point:
             if self.uniform_sampling:
                 # Use farthest point sampling
+                import pointops  # CUDA extension, only needed to build the caches
+
                 with torch.no_grad():
                     # If you want to sample coords only, do:
                     points_torch = torch.tensor(coord).float()  # Nx3

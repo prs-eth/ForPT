@@ -4,7 +4,6 @@ import numpy as np
 import wandb
 import torch
 import torch.distributed as dist
-import pointops
 from uuid import uuid4
 
 import forpt.utils.comm as comm

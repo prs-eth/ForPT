@@ -1,6 +1,8 @@
 import os
 import sys
 import argparse
+import secrets
+import string
 import multiprocessing as mp
 from torch.nn.parallel import DistributedDataParallel
 from time import gmtime, strftime
@@ -112,8 +114,14 @@ def default_config_parser(file_path, options):
         cfg.seed = get_random_seed()
 
     cfg.data.train.loop = cfg.epoch // cfg.eval_epoch
-    cfg.save_path = cfg.save_path + '_' + strftime("%Y-%m-%d-%H-%M-%S", gmtime())
-    # cfg.save_path = cfg.save_path + '_' + cfg.current_time
+    if not cfg.resume:
+        # A new run gets its own directory; a resumed run keeps the one in save_path.
+        cfg.save_path = cfg.save_path + '_' + strftime("%Y-%m-%d-%H-%M-%S", gmtime())
+        if cfg.enable_wandb:
+            # stored in config.py, so that a resumed run continues the same wandb run;
+            # 8 lowercase letters and digits, like the IDs wandb generates
+            alphabet = string.ascii_lowercase + string.digits
+            cfg.wandb_id = "".join(secrets.choice(alphabet) for _ in range(8))
 
     os.makedirs(os.path.join(cfg.save_path, "model"), exist_ok=True)
     if not cfg.resume:
