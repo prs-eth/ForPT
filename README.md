@@ -13,6 +13,7 @@ University&nbsp;of&nbsp;Zurich
 
 <a href="https://arxiv.org/abs/2609.24787"><img src="https://img.shields.io/badge/arXiv-ForPT-red" alt="Paper PDF"></a>
 <a href="https://prs-eth.github.io/ForPT"><img src="https://img.shields.io/badge/Project_Page-ForPT-green" alt="Project Page"></a>
+<a href='https://huggingface.co/spaces/prs-eth/ForPT'><img src='https://img.shields.io/badge/%F0%9F%A4%97%20Hugging%20Face-Demo-yellow' alt="HF Demo"></a>
 <a href='https://huggingface.co/prs-eth/ForPT'><img src='https://img.shields.io/badge/%F0%9F%A4%97%20Hugging%20Face-Model-blue' alt="HF Model"></a>
 
 <img
