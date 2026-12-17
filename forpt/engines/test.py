@@ -506,3 +506,131 @@ class RegTesterSubmit(TesterBase):
     @staticmethod
     def collate_fn(batch):
         return collate_fn(batch)
+
+
+def _write_ply(path, fields):
+    """Write a binary little-endian ply with one vertex property per field."""
+    ply_types = {np.dtype("float32"): "float", np.dtype("int32"): "int"}
+    num_points = len(next(iter(fields.values())))
+    data = np.empty(num_points, dtype=[(k, v.dtype.newbyteorder("<")) for k, v in fields.items()])
+    for k, v in fields.items():
+        data[k] = v
+    header = ["ply", "format binary_little_endian 1.0", f"element vertex {num_points}"]
+    header += [f"property {ply_types[v.dtype]} {k}" for k, v in fields.items()]
+    header += ["end_header"]
+    with open(path, "wb") as f:
+        f.write(("\n".join(header) + "\n").encode())
+        f.write(data.tobytes())
+
+
+def evaluate_instance_segmentation(model, dataset, step, logger, save_path=None, eval_file=None):
+    """Segment every scene of ``dataset`` with ``model.inference`` and score it.
+
+    Scenes are split over the ranks and the statistics gathered, so every
+    rank returns the same metrics; the per-scene results of all ranks are
+    logged once the statistics are gathered. With ``save_path``, every scene is also
+    written to ``<save_path>/<scene>.ply`` (points, predictions, per-point
+    instance score and ground truth). With ``eval_file``, the overall and
+    per-scene metrics are written to that text file.
+    """
+    from forpt.metrics.instance import scene_statistics, summarize
+
+    net = model.module if hasattr(model, "module") else model
+    model.eval()
+    if save_path is not None:
+        make_dirs(save_path)
+    stats = []
+    indices = range(comm.get_rank(), len(dataset), comm.get_world_size())
+    for idx in indices:
+        data = dataset.prepare_test_data(idx)
+        name = data["name"]
+        coord = torch.as_tensor(data["coord"]).float().cuda()
+        segment = np.asarray(data["segment"]).reshape(-1)
+        instance = np.asarray(data["instance"]).reshape(-1)
+        start = time.time()
+        result = net.inference(coord, step)
+        torch.cuda.empty_cache()
+        stat = scene_statistics(
+            result["semantic"], result["instance"], result["instance_scores"], segment, instance
+        )
+        stats.append((name, stat, len(coord), time.time() - start))
+        if save_path is not None:
+            coord_np = coord.cpu().numpy().astype(np.float32)
+            _write_ply(
+                os.path.join(save_path, f"{name}.ply"),
+                dict(
+                    x=coord_np[:, 0],
+                    y=coord_np[:, 1],
+                    z=coord_np[:, 2],
+                    semantic_pred=result["semantic"].astype(np.int32),
+                    instance_pred=result["instance"].astype(np.int32),
+                    score=result["point_scores"].astype(np.float32),
+                    semantic_gt=segment.astype(np.int32),
+                    instance_gt=instance.astype(np.int32),
+                ),
+            )
+    stats = sorted(sum(comm.all_gather(stats), []), key=lambda s: s[0])
+    per_scene = []
+    for n, (name, stat, num_points, seconds) in enumerate(stats):
+        m = summarize([stat])
+        per_scene.append((name, num_points, m))
+        logger.info(
+            "[{}/{}] {} ({} points, {:.1f}s): mIoU {:.4f} F1 {:.4f} "
+            "Precision {:.4f} Recall {:.4f} mAP50 {:.4f}".format(
+                n + 1, len(stats), name, num_points, seconds,
+                m["mIoU"], m["F1"], m["Precision"], m["Recall"], m["mAP50"],
+            )
+        )
+    metrics = summarize([s[1] for s in stats])
+    if eval_file is not None and comm.is_main_process():
+        _write_evaluation(eval_file, metrics, per_scene, step)
+        logger.info(f"Metrics saved to {eval_file}")
+    return metrics
+
+
+def _write_evaluation(path, metrics, per_scene, step):
+    """Write the overall metrics and a table of per-scene metrics."""
+    make_dirs(os.path.dirname(path))
+    keys = list(metrics)
+    width = max(len(name) for name, _, _ in per_scene)
+    with open(path, "w") as f:
+        f.write(f"Instance segmentation: {len(per_scene)} scenes, cylinder step {step} m\n\n")
+        f.write("Overall\n")
+        for k in keys:
+            f.write(f"  {k:<12} {metrics[k]:.4f}\n")
+        f.write("\nPer scene\n")
+        f.write(f"{'scene':<{width}} {'points':>9} " + " ".join(f"{k:>10}" for k in keys) + "\n")
+        for name, num_points, m in per_scene:
+            f.write(f"{name:<{width}} {num_points:>9} " + " ".join(f"{m[k]:>10.4f}" for k in keys) + "\n")
+
+
+@TESTERS.register_module()
+class InsSegTester(TesterBase):
+    """Tree instance segmentation of whole plots with sliding cylinders.
+
+    Settings read from ``cfg.test``:
+        step (float): distance between neighbouring cylinder centres.
+        save_pred (bool): save a ply per plot under ``<save_path>/result``.
+    """
+
+    def __init__(self, cfg, model=None, test_loader=None, verbose=False):
+        self.step = cfg.test.get("step", 4.0)
+        self.save_pred = cfg.test.get("save_pred", True)
+        super().__init__(cfg, model, test_loader, verbose)
+
+    def build_test_loader(self):
+        # Plots are read one at a time from the dataset, see test().
+        return None
+
+    def test(self):
+        logger = get_root_logger()
+        logger.info(">>>>>>>>>>>>>>>> Start Instance Segmentation Test >>>>>>>>>>>>>>>>")
+        dataset = build_dataset(self.cfg.data.test)
+        save_path = os.path.join(self.cfg.save_path, "result") if self.save_pred else None
+        eval_file = os.path.join(self.cfg.save_path, "evaluation_test.txt")
+        metrics = evaluate_instance_segmentation(self.model, dataset, self.step, logger, save_path, eval_file)
+        logger.info("Test result: " + " ".join(f"{k} {v:.4f}" for k, v in metrics.items()))
+        logger.info("<<<<<<<<<<<<<<<<< End Instance Segmentation Test <<<<<<<<<<<<<<<<<")
+        if self.cfg.enable_wandb and comm.is_main_process() and wandb.run is not None:
+            wandb.log({f"test/{k}": v for k, v in metrics.items()}, step=wandb.run.step)
+        return metrics

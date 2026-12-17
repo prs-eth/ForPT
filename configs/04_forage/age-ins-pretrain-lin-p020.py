@@ -152,11 +152,7 @@ data = dict(
 
 # hooks
 hooks = [
-    dict(
-        type="ForestFormerCheckpointLoader",
-        keywords="unet.",
-        replacement="backbone.",
-    ),
+    dict(type="CheckpointLoader"),
     dict(type="IterationTimer", warmup_iter=2),
     dict(type="InformationWriter"),
     dict(type="RegEvaluator"),

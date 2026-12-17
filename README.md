@@ -41,6 +41,9 @@ ForPT/data/
 ├── forinstancev2_sem/             # FOR-instanceV2 (semantic segmentation)
 │   ├── train/ val/ test/
 │   └── train_{5,10,20,50}.txt     # label-efficient training subsets
+├── forinstancev2_ins/             # FOR-instanceV2 (instance segmentation)
+│   ├── train/ val/ test/          # <scene>/{coord,segment,instance}.npy
+│   └── train_{5,10,20,50}.txt     # label-efficient training subsets
 ├── forspecies20k/                 # FOR-species20K (species classification)
 │   ├── processed/                 # full-resolution trees: <species>/<tree>.txt (x,y,z), test/, train/val/test splits
 │   └── processed_8192/            # same trees downsampled to 8,192 points, plus train_{1,5,10,20,50}p.txt subsets
@@ -57,7 +60,7 @@ We provide the preprocessed datasets on Hugging Face. To process the data yourse
 | Dataset | Task | Download | Local folder |
 |:-|:-|:-:|:-|
 | FOR-instanceV2 | Semantic segmentation | [prs-eth/forpt-forinstancev2-sem](https://huggingface.co/datasets/prs-eth/forpt-forinstancev2-sem) | `forinstancev2_sem` |
-| | Instance segmentation | - | `forinstancev2_ins` |
+| | Instance segmentation | [prs-eth/forpt-forinstancev2-ins](https://huggingface.co/datasets/prs-eth/forpt-forinstancev2-ins) | `forinstancev2_ins` |
 | FOR-species20K | Species classification | [prs-eth/forpt-forspecies20k](https://huggingface.co/datasets/prs-eth/forpt-forspecies20k) | `forspecies20k` |
 | FORage | Age regression | [prs-eth/forpt-forage](https://huggingface.co/datasets/prs-eth/forpt-forage) | `forage` |
 
@@ -66,18 +69,20 @@ Point clouds are packed into `.tar` files, while split lists, metadata CSVs and 
 ```shell
 mkdir -p data && cd data
 
-# FOR-instanceV2 (~14 GB): train.tar, val.tar, test.tar
+# FOR-instanceV2, semantic segmentation (~14 GB): train.tar, val.tar, test.tar
 hf download prs-eth/forpt-forinstancev2-sem --repo-type dataset --local-dir forinstancev2_sem
+# FOR-instanceV2, instance segmentation (~3.3 GB): train.tar, val.tar, test.tar
+hf download prs-eth/forpt-forinstancev2-ins --repo-type dataset --local-dir forinstancev2_ins
 # FOR-species20K (~168 GB): one tar per species folder in processed/ and processed_8192/
 hf download prs-eth/forpt-forspecies20k --repo-type dataset --local-dir forspecies20k
 # FORage (~13 GB): pc.tar
 hf download prs-eth/forpt-forage --repo-type dataset --local-dir forage
 
 # Unpack every tar next to itself, then delete the archive
-find forinstancev2_sem forspecies20k forage -name "*.tar" | while read f; do
+find forinstancev2_sem forinstancev2_ins forspecies20k forage -name "*.tar" | while read f; do
     tar -xf "$f" -C "$(dirname "$f")" && rm "$f"
 done
-rm -rf {forinstancev2_sem,forspecies20k,forage}/{.cache,.gitattributes}
+rm -rf {forinstancev2_sem,forinstancev2_ins,forspecies20k,forage}/{.cache,.gitattributes}
 ```
 
 FOR-species20K is the largest download. The full-resolution `processed/` folder is only used by the `*-allpts` configs. If you only need the 8,192-point version used by all other configs, add `--include "processed_8192/*"` to its download command. Interrupted downloads resume when you rerun the same command.
@@ -96,7 +101,10 @@ FOR-species20K is the largest download. The full-resolution `processed/` folder 
 | | | ForPT-linear probing | [link](configs/01_forinstancev2_sem/semseg-forpt-lin-p100.py) | [Download](https://huggingface.co/prs-eth/ForPT/resolve/main/01_forinstancev2_sem/semseg-forpt-lin-p100/model/model_best.pth) |
 | | | ForPT-decoder probing | [link](configs/01_forinstancev2_sem/semseg-forpt-dec-p100.py) | [Download](https://huggingface.co/prs-eth/ForPT/resolve/main/01_forinstancev2_sem/semseg-forpt-dec-p100/model/model_best.pth) |
 | | | ForPT-finetune | [link](configs/01_forinstancev2_sem/semseg-forpt-ft-p100.py) | [Download](https://huggingface.co/prs-eth/ForPT/resolve/main/01_forinstancev2_sem/semseg-forpt-ft-p100/model/model_best.pth) |
-| Instance segmentation | FOR-instanceV2 | Coming soon | - | - |
+| Instance segmentation | FOR-instanceV2 | LitePT-scratch | [link](configs/02_forinstancev2_ins/insseg-litepts-scratch-p100.py) | [Download](https://huggingface.co/prs-eth/ForPT/resolve/main/02_forinstancev2_ins/insseg-litepts-scratch-p100/model/model_last.pth) |
+| | | ForPT-head probing | [link](configs/02_forinstancev2_ins/insseg-forpt-head-p100.py) | [Download](https://huggingface.co/prs-eth/ForPT/resolve/main/02_forinstancev2_ins/insseg-forpt-head-p100/model/model_last.pth) |
+| | | ForPT-decoder probing | [link](configs/02_forinstancev2_ins/insseg-forpt-dec-p100.py) | [Download](https://huggingface.co/prs-eth/ForPT/resolve/main/02_forinstancev2_ins/insseg-forpt-dec-p100/model/model_last.pth) |
+| | | ForPT-finetune | [link](configs/02_forinstancev2_ins/insseg-forpt-ft-p100.py) | [Download](https://huggingface.co/prs-eth/ForPT/resolve/main/02_forinstancev2_ins/insseg-forpt-ft-p100/model/model_last.pth) |
 | Species classification | FOR-species20K | LitePT-scratch | [link](configs/03_forspecies20k/cls-litepts-scratch-allpts.py) | [Download](https://huggingface.co/prs-eth/ForPT/resolve/main/03_forspecies20k/cls-litepts-scratch-allpts/model/model_last.pth) |
 | | | ForPT-linear probing | [link](configs/03_forspecies20k/cls-forpt-lin-allpts.py) | [Download](https://huggingface.co/prs-eth/ForPT/resolve/main/03_forspecies20k/cls-forpt-lin-allpts/model/model_last.pth) |
 | | | ForPT-finetune | [link](configs/03_forspecies20k/cls-forpt-ft-allpts.py) | [Download](https://huggingface.co/prs-eth/ForPT/resolve/main/03_forspecies20k/cls-forpt-ft-allpts/model/model_last.pth) |
@@ -118,6 +126,7 @@ Config names follow the pattern `{task}-{init}-{protocol}-{labels}`:
 - **Initialization and protocol**
   - `litepts-scratch`: LitePT-S trained from scratch (supervised baseline)
   - `forpt-lin`: linear probing on frozen ForPT features
+  - `forpt-head`: head probing on frozen ForPT features for instance segmentation (ForestFormer3D-ForPT head)
   - `forpt-dec`: initialize from ForPT, freeze the encoder and train the decoder
   - `forpt-ft`: initialize from ForPT and fine-tune the full model
   - `{sem,ins,species,age}-pretrain-lin`: linear probing on a backbone pretrained with supervision on another task
@@ -144,6 +153,19 @@ sh scripts/train.sh -g 4 -d 01_forinstancev2_sem -c semseg-forpt-lin-p100 -n sem
 sh scripts/train.sh -g 4 -d 01_forinstancev2_sem -c semseg-forpt-dec-p100 -n semseg-forpt-dec-p100
 # ForPT-finetune
 sh scripts/train.sh -g 4 -d 01_forinstancev2_sem -c semseg-forpt-ft-p100 -n semseg-forpt-ft-p100
+```
+
+### Instance segmentation (FOR-instanceV2)
+We use ForestFormer3D-ForPT, our adapted version of [ForestFormer3D](https://github.com/SmartForest-no/ForestFormer3D) with a LitePT-S backbone, trained end-to-end in a single stage (see the header of [`forestformer3d_forpt.py`](forpt/models/forestformer3d_forpt/forestformer3d_forpt.py) for the differences to the original). Training runs on random 16 m-radius cylinders; validation and test segment whole plots with overlapping cylinders, and the test set is evaluated with the last checkpoint.
+```shell
+# LitePT-scratch
+sh scripts/train.sh -g 4 -d 02_forinstancev2_ins -c insseg-litepts-scratch-p100 -n insseg-litepts-scratch-p100
+# ForPT-head probing
+sh scripts/train.sh -g 4 -d 02_forinstancev2_ins -c insseg-forpt-head-p100 -n insseg-forpt-head-p100
+# ForPT-decoder probing
+sh scripts/train.sh -g 4 -d 02_forinstancev2_ins -c insseg-forpt-dec-p100 -n insseg-forpt-dec-p100
+# ForPT-finetune
+sh scripts/train.sh -g 4 -d 02_forinstancev2_ins -c insseg-forpt-ft-p100 -n insseg-forpt-ft-p100
 ```
 
 ### Species classification (FOR-species20K)
@@ -185,6 +207,19 @@ sh scripts/test.sh -g 1 -d 01_forinstancev2_sem -c semseg-forpt-dec-p100 -n sems
 sh scripts/test.sh -g 1 -d 01_forinstancev2_sem -c semseg-forpt-ft-p100 -n semseg-forpt-ft-p100-test -w weights/01_forinstancev2_sem/semseg-forpt-ft-p100/model/model_best.pth
 ```
 
+### Instance segmentation (FOR-instanceV2)
+```shell
+# LitePT-scratch
+sh scripts/test.sh -g 1 -d 02_forinstancev2_ins -c insseg-litepts-scratch-p100 -n insseg-litepts-scratch-p100-test -w weights/02_forinstancev2_ins/insseg-litepts-scratch-p100/model/model_last.pth
+# ForPT-head probing
+sh scripts/test.sh -g 1 -d 02_forinstancev2_ins -c insseg-forpt-head-p100 -n insseg-forpt-head-p100-test -w weights/02_forinstancev2_ins/insseg-forpt-head-p100/model/model_last.pth
+# ForPT-decoder probing
+sh scripts/test.sh -g 1 -d 02_forinstancev2_ins -c insseg-forpt-dec-p100 -n insseg-forpt-dec-p100-test -w weights/02_forinstancev2_ins/insseg-forpt-dec-p100/model/model_last.pth
+# ForPT-finetune
+sh scripts/test.sh -g 1 -d 02_forinstancev2_ins -c insseg-forpt-ft-p100 -n insseg-forpt-ft-p100-test -w weights/02_forinstancev2_ins/insseg-forpt-ft-p100/model/model_last.pth
+```
+Each of the 29 test plots is segmented whole, with overlapping 16 m-radius cylinders, which takes about 6 minutes on one GPU. The metrics over all plots (semantic IoU per class and mIoU; instance coverage, precision, recall, F1, mAP25, mAP50 and mAP) and per plot are written to `evaluation_test.txt`. The predictions are saved per plot as `result/<plot>.ply`, with the predicted semantic class, tree instance and instance score of every point, next to the ground truth.
+
 ### Species classification (FOR-species20K)
 ```shell
 # LitePT-scratch
@@ -212,7 +247,7 @@ The test ages of FORage are hidden, so no metrics are computed. The predicted ag
 - [x] Release pretrained models.
 - [x] Release pretraining code and configs.
 - [x] Release semantic segmentation, species classification and age regression code.
-- [ ] Release instance segmentation code.
+- [x] Release instance segmentation code.
 
 
 ## Acknowledgment
@@ -227,6 +262,14 @@ If you find this project useful, please cite:
     title={Toward a foundation model for forest point clouds},
     author={Yue, Yuanwen and Puliti, Stefano and Robert, Damien and Topalo{\u{g}}lu, Atakan and Xiang, Binbin and Wielgosz, Maciej and Wegner, Jan Dirk and Astrup, Rasmus and Rupprecht, Christian and Schindler, Konrad},
     journal={arXiv preprint arXiv:2609.24787},
+    year={2026}
+}
+```
+```
+@inproceedings{yuelitept2026,
+    title={{LitePT: Lighter Yet Stronger Point Transformer}},
+    author={Yue, Yuanwen and Robert, Damien and Wang, Jianyuan and Hong, Sunghwan and Wegner, Jan Dirk and Rupprecht, Christian and Schindler, Konrad},
+    booktitle={IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)},
     year={2026}
 }
 ```

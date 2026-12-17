@@ -7,3 +7,6 @@ from .litept import *
 
 # Self-supervised pretraining
 from .ssl import *
+
+# Instance segmentation
+from .forestformer3d_forpt import *

@@ -991,6 +991,91 @@ class CylinderCrop(object):
 
 
 @TRANSFORMS.register_module()
+class InstanceCylinderCrop(object):
+    """Random vertical cylinder crop for tree instance segmentation.
+
+    The cylinder is centred on a random point. Points of the ``stuff_classes``
+    get instance -1, the remaining instance ids are made contiguous, and
+    ``instance_ratio`` stores, for every point, the fraction of its tree that
+    lies inside the crop (0 for stuff). Crops with ``max_points`` points or
+    more are randomly sampled (with replacement) to ``max_points``.
+    """
+
+    def __init__(self, radius=16.0, max_points=640000, stuff_classes=(0,)):
+        self.radius = radius
+        self.max_points = max_points
+        self.stuff_classes = list(stuff_classes)
+
+    @staticmethod
+    def _contiguous(instance):
+        ids, inverse = np.unique(instance, return_inverse=True)
+        inverse = inverse.reshape(-1)
+        return inverse - 1 if ids[0] == -1 else inverse
+
+    def __call__(self, data_dict):
+        coord = data_dict["coord"]
+        segment = data_dict["segment"]
+        instance = data_dict["instance"].astype(np.int64)
+        center = coord[np.random.randint(len(coord)), :2]
+        thing = (instance >= 0) & ~np.isin(segment, self.stuff_classes)
+        full_count = np.bincount(instance[thing])
+
+        idx = np.nonzero(np.sum(np.square(coord[:, :2] - center), 1) < self.radius**2)[0]
+        data_dict = index_operator(data_dict, idx)
+        instance = instance[idx]
+        thing = thing[idx]
+        instance[~thing] = -1
+        ratio = np.zeros(len(idx), dtype=np.float32)
+        ratio[thing] = (
+            np.bincount(instance[thing], minlength=len(full_count))[instance[thing]]
+            / full_count[instance[thing]]
+        )
+        data_dict["instance"] = self._contiguous(instance)
+        data_dict["instance_ratio"] = ratio
+        data_dict["index_valid_keys"].append("instance_ratio")
+
+        if len(idx) >= self.max_points:
+            choice = np.random.choice(len(idx), self.max_points)
+            data_dict = index_operator(data_dict, choice)
+            data_dict["instance"] = self._contiguous(data_dict["instance"])
+        return data_dict
+
+
+@TRANSFORMS.register_module()
+class UniformJitter(object):
+    """Add per-point uniform noise in [-half_range, half_range] to coord."""
+
+    def __init__(self, half_range=0.1):
+        self.half_range = half_range
+
+    def __call__(self, data_dict):
+        if "coord" in data_dict.keys():
+            noise = np.random.uniform(
+                -self.half_range, self.half_range, data_dict["coord"].shape
+            )
+            data_dict["coord"] = (data_dict["coord"] + noise).astype(
+                data_dict["coord"].dtype
+            )
+        return data_dict
+
+
+@TRANSFORMS.register_module()
+class RandomGaussianShift(object):
+    """Translate the whole cloud by a Gaussian offset with per-axis std."""
+
+    def __init__(self, std=(0.1, 0.1, 0.1)):
+        self.std = np.array(std)
+
+    def __call__(self, data_dict):
+        if "coord" in data_dict.keys():
+            shift = np.random.normal(scale=self.std, size=3)
+            data_dict["coord"] = (data_dict["coord"] + shift).astype(
+                data_dict["coord"].dtype
+            )
+        return data_dict
+
+
+@TRANSFORMS.register_module()
 class ShufflePoint(object):
     def __call__(self, data_dict):
         assert "coord" in data_dict.keys()

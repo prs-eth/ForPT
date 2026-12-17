@@ -1,5 +1,6 @@
 import os
 import math
+import bisect
 import numpy as np
 import wandb
 import torch
@@ -804,3 +805,70 @@ class RegEvaluator(HookBase):
             self.trainer.logger.info(
                 "Best {}: {:.4f}".format("MSE", self.trainer.best_metric_value)
             )
+
+
+@HOOKS.register_module()
+class InsSegEvaluator(HookBase):
+    """Tree instance segmentation of the validation plots.
+
+    The schedule is counted in trainer epochs, like the other evaluators, with
+    dynamic intervals: every ``val_interval`` epochs, switching to a new
+    interval at every ``(epoch, interval)`` of ``dynamic_intervals``, and after
+    the last epoch. The default validates often early in training, to compare
+    how fast models converge.
+
+    Args:
+        val_interval (int): validate every ``val_interval`` epochs.
+        dynamic_intervals (list[tuple[int, int]]): from epoch ``e`` on,
+            validate every ``interval`` epochs, for each ``(e, interval)``.
+        step (float): distance between neighbouring cylinder centres.
+        metric (str): metric used to select ``model_best``.
+    """
+
+    def __init__(self, val_interval=1, dynamic_intervals=((5, 5), (50, 50)), step=8.0, metric="F1"):
+        self.milestones = [0] + [e for e, _ in dynamic_intervals]
+        self.intervals = [val_interval] + [i for _, i in dynamic_intervals]
+        self.step = step
+        self.metric = metric
+
+    def before_train(self):
+        if self.trainer.writer is not None and self.trainer.cfg.enable_wandb:
+            wandb.define_metric("val/*", step_metric="Epoch")
+        # epochs at which to validate
+        num_epochs = self.trainer.max_epoch
+        self.val_epochs = {
+            e for e in range(1, num_epochs + 1)
+            if e % self.intervals[bisect.bisect(self.milestones, e) - 1] == 0
+        }
+        self.val_epochs.add(num_epochs)
+
+    def after_epoch(self):
+        epoch = self.trainer.epoch + 1
+        if self.trainer.cfg.evaluate and epoch in self.val_epochs:
+            self.eval(epoch)
+
+    def eval(self, epoch):
+        from forpt.engines.test import evaluate_instance_segmentation
+
+        self.trainer.logger.info(f">>>>>>>>>>>>>>>> Start Evaluation (epoch {epoch}) >>>>>>>>>>>>>>>>")
+        metrics = evaluate_instance_segmentation(
+            self.trainer.model,
+            self.trainer.val_loader.dataset,
+            self.step,
+            self.trainer.logger,
+        )
+        self.trainer.logger.info(
+            "Val result: " + " ".join(f"{k} {v:.4f}" for k, v in metrics.items())
+        )
+        if self.trainer.writer is not None:
+            for k, v in metrics.items():
+                self.trainer.writer.add_scalar(f"val/{k}", v, epoch)
+            if self.trainer.cfg.enable_wandb:
+                wandb.log(
+                    {"Epoch": epoch, **{f"val/{k}": v for k, v in metrics.items()}},
+                    step=wandb.run.step,
+                )
+        self.trainer.logger.info("<<<<<<<<<<<<<<<<< End Evaluation <<<<<<<<<<<<<<<<<")
+        self.trainer.comm_info["current_metric_value"] = metrics[self.metric]
+        self.trainer.comm_info["current_metric_name"] = self.metric
+        torch.cuda.empty_cache()
