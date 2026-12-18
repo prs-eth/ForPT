@@ -9,6 +9,8 @@
         <link rel="stylesheet" href="css/window.css">
         <link rel="stylesheet" href="css/carousel.css">
         <link rel="stylesheet" href="css/main.css">
+        <link rel="stylesheet" href="css/teaser_video.css">
+        <script src="js/teaser_video.js"></script>
         <script src="js/window.js"></script>
         <script src="js/carousel.js"></script>
         <script src="js/pca_gallery.js"></script>
@@ -180,6 +182,20 @@
                         <svg style="flex: none;" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#a476be" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg>
                         <div style="font-size: 17px; font-weight: 200; color: #ffffff9f;">Self-distillation captures <span style="color: #ffffff; font-weight: 500;">forest semantics</span> but has <span style="color: #ffffff; font-weight: 500;">limited instance discrimination</span>.</div>
                     </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Teaser video, below the highlights -->
+        <div style="display: flex; justify-content: center; padding: 0 24px 56px;">
+            <div class="teaser-video" id="teaserVideo" style="max-width: 1000px;">
+                <video playsinline preload="none">
+                    <source src="assets/teaser/forpt_teaser_av1.mp4" type='video/mp4; codecs="av01.0.05M.10"'>
+                    <source src="assets/teaser/forpt_teaser_h264.mp4" type="video/mp4">
+                    Your browser does not support the video tag.
+                </video>
+                <div class="teaser-video-cover" style="background-image: url('assets/teaser/forpt_teaser_cover.webp');">
+                    <div class="teaser-video-play"></div>
                 </div>
             </div>
         </div>
