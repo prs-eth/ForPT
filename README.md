@@ -251,10 +251,6 @@ The test ages of FORage are hidden, so no metrics are computed. The predicted ag
 - [x] Release instance segmentation code.
 
 
-## Acknowledgment
-This work uses parts of the code from [LitePT](https://github.com/prs-eth/LitePT), [Pointcept](https://github.com/Pointcept/Pointcept), [Sonata](https://github.com/facebookresearch/sonata), [ForestFormer3D](https://github.com/SmartForest-no/ForestFormer3D), and [FORage](https://github.com/SingleTree-EU/FORage). We thank the authors for making their code publicly available.
-
-
 ## Citation
 
 If you find this project useful, please cite:
@@ -274,3 +270,21 @@ If you find this project useful, please cite:
     year={2026}
 }
 ```
+
+## Acknowledgment
+This work uses parts of the code from [LitePT](https://github.com/prs-eth/LitePT), [Pointcept](https://github.com/Pointcept/Pointcept), [Sonata](https://github.com/facebookresearch/sonata), [ForestFormer3D](https://github.com/SmartForest-no/ForestFormer3D), and [FORage](https://github.com/SingleTree-EU/FORage). We thank the authors for making their code publicly available.
+Part of the compute is supported by the Swiss AI Initiative under project a0182 on the Alps supercomputer. 
+
+The project is supported by the Circular Bio-based Europe Joint Undertaking (CBE JU) and its members under Grant Agreement No 101157488 (SingleTree). This project is also funded by the EU Horizon Europe program under Grant Agreement No 101213369 (DVPS) and Grant Agreement No 101131841 (Embed2Scale). Additional funding for Embed2Scale has been provided by the Swiss State Secretariat for Education, Research and Innovation (SERI) and UK Research and Innovation (UKRI).
+
+Funded by the European Union. Views and opinions expressed are however those of the author(s) only and do not necessarily reflect those of the European Union or CBE JU. Neither the European Union nor the CBE JU can be held responsible for them.
+
+<p align="center">
+  <img src="assets/singletree_logo.svg" align="middle" alt="SingleTree" height="52">
+  &nbsp;&nbsp;&nbsp;&nbsp;
+  <img src="assets/CBE_JU_logo_colour.png" align="middle" alt="Circular Bio-based Europe Joint Undertaking" height="60">
+  &nbsp;&nbsp;&nbsp;&nbsp;
+  <img src="assets/biobased_industries_logo_colour.png" align="middle" alt="Bio-based Industries Consortium" height="30">
+  &nbsp;&nbsp;&nbsp;&nbsp;
+  <img src="assets/Co-fundedbytheEU_logo_colour.png" align="middle" alt="Co-funded by the European Union" height="30">
+</p>
