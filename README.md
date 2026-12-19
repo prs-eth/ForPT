@@ -37,11 +37,36 @@ Load the pretrained ForPT encoder in one line and turn any forest point cloud in
 import numpy as np
 import torch
 
+xyz = np.load("your_point_cloud.npy")[:, :3]  # (N, 3) array of x, y, z in metres: a plot or a single tree
+
 model = torch.hub.load("prs-eth/ForPT", "forpt")
-xyz = np.load("your_plot.npy")[:, :3]  # (N, 3) array of x, y, z in metres
-feat = model(xyz)                      # (N, 1008) tensor: one feature per input point
+feat = model(xyz)                             # (N, 1008) tensor: one feature per input point
 ```
 The features concatenate all encoder stages, unpooled to the 5 cm input voxels. The encoder itself is `model.encoder`. From a local clone, use `torch.hub.load("path/to/ForPT", "forpt", source="local")`.
+
+### Fine-tuned models (via PyTorch Hub)
+The ForPT-finetune models of the [Model Zoo](#model-zoo) load the same way and take raw points, with the preprocessing of their test configs built in:
+```python
+plot_xyz = np.load("your_plot.npy")[:, :3]  # (N, 3) array of x, y, z in metres: a forest plot
+tree_xyz = np.load("your_tree.npy")[:, :3]  # (M, 3) array of x, y, z in metres: a single tree
+
+# Semantic segmentation of a plot
+semseg = torch.hub.load("prs-eth/ForPT", "forpt_semseg")
+labels = semseg(plot_xyz)          # (N,) 0 ground, 1 wood, 2 leaf
+
+# Tree instance and semantic segmentation of a plot
+insseg = torch.hub.load("prs-eth/ForPT", "forpt_insseg")
+out = insseg(plot_xyz)             # out["instance"]: (N,) tree id per point, -1 for non-tree points
+                                   # out["semantic"]: (N,) 0 ground, 1 wood, 2 leaf
+
+# Species classification of a single tree (33 classes, as in FOR-species20K)
+species = torch.hub.load("prs-eth/ForPT", "forpt_species")
+prob = species(tree_xyz)           # (33,) probabilities over species.classes
+
+# Age regression of a single tree (Norway spruce or Scots pine, as in FOR-age)
+age = torch.hub.load("prs-eth/ForPT", "forpt_age")
+years = age(tree_xyz)              # predicted age in years
+```
 
 ## Data
 All data should be placed in `ForPT/data`, organized as expected by the configs:
