@@ -272,8 +272,8 @@ If you find this project useful, please cite:
 ```
 
 ## Acknowledgment
-This work uses parts of the code from [LitePT](https://github.com/prs-eth/LitePT), [Pointcept](https://github.com/Pointcept/Pointcept), [Sonata](https://github.com/facebookresearch/sonata), [ForestFormer3D](https://github.com/SmartForest-no/ForestFormer3D), and [FORage](https://github.com/SingleTree-EU/FORage). We thank the authors for making their code publicly available.
-Part of the compute is supported by the Swiss AI Initiative under project a0182 on the Alps supercomputer. 
+Parts of our code are adapted from [LitePT](https://github.com/prs-eth/LitePT), [Pointcept](https://github.com/Pointcept/Pointcept), [Sonata](https://github.com/facebookresearch/sonata), [ForestFormer3D](https://github.com/SmartForest-no/ForestFormer3D), and [FORage](https://github.com/SingleTree-EU/FORage). We thank the authors for making their code publicly available.
+Part of the compute is supported by the Swiss AI Initiative under projects a0182 and a144 on the Alps supercomputer. 
 
 The project is supported by the Circular Bio-based Europe Joint Undertaking (CBE JU) and its members under Grant Agreement No 101157488 (SingleTree). This project is also funded by the EU Horizon Europe program under Grant Agreement No 101213369 (DVPS) and Grant Agreement No 101131841 (Embed2Scale). Additional funding for Embed2Scale has been provided by the Swiss State Secretariat for Education, Research and Innovation (SERI) and UK Research and Innovation (UKRI).
 
