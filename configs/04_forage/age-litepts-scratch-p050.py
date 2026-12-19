@@ -12,7 +12,7 @@ evaluate = True
 wandb_project = "ForPT-forage"
 save_path = "exp/04_forage/age-litepts-scratch-p050"
 data_root = "data/forage"
-metadata_file = "FORage_tree_metadata_train_val.csv"  # official FORage train/val metadata
+metadata_file = "FORage_tree_metadata_train_val.csv"  # official FOR-age train/val metadata
 
 # model settings
 model = dict(

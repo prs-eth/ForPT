@@ -112,9 +112,9 @@ Every tree is a text file with one `x,y,z` line per point. The species is given 
 
 The output is identical to our released files.
 
-## FORage: age regression
+## FOR-age: age regression
 
-1. Download `train.zip`, `val.zip`, `test.zip` and `FORage_tree_metadata_train_val.csv` of the FORage dataset from [Zenodo](https://zenodo.org/records/19853987) into one folder, and unzip the three zips there. This gives `train/` (1,250 trees), `val/` (271 trees) and `test/` (254 trees), one `.laz` file per tree.
+1. Download `train.zip`, `val.zip`, `test.zip` and `FORage_tree_metadata_train_val.csv` of the FOR-age dataset from [Zenodo](https://zenodo.org/records/19853987) into one folder, and unzip the three zips there. This gives `train/` (1,250 trees), `val/` (271 trees) and `test/` (254 trees), one `.laz` file per tree.
 
 2. Convert it. This needs `laspy` with a LAZ backend (`pip install "laspy[lazrs]"`) and a GPU:
 

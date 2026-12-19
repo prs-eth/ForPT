@@ -1,4 +1,4 @@
-"""Preprocess FORage for tree age regression.
+"""Preprocess FOR-age for tree age regression.
 
 Converts the original release (train.zip, val.zip, test.zip and
 FORage_tree_metadata_train_val.csv from https://zenodo.org/records/19853987,

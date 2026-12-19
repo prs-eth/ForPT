@@ -83,7 +83,7 @@ ForPT/data/
 │   ├── processed/                 # full-resolution trees: <species>/<tree>.txt (x,y,z), test/, train/val/test splits
 │   └── processed_8192/            # same trees downsampled to 8,192 points, plus train_{1,5,10,20,50}p.txt subsets
 └── forage/                        # tree age regression
-    ├── FORage_tree_metadata_train_val.csv  # official FORage train/val metadata
+    ├── FORage_tree_metadata_train_val.csv  # official FOR-age train/val metadata
     ├── FORage_tree_metadata_test.csv       # hidden test set: sampleID, file (no age)
     ├── pc/<name>/coord.npy        # one point cloud per tree (test: <name> = sampleID)
     ├── forage_{train,val,test}_8192points_uniform.pth  # cached 8,192-point samples
@@ -97,9 +97,9 @@ We provide the preprocessed datasets on Hugging Face. To process the data yourse
 | FOR-instanceV2 | Semantic segmentation | [prs-eth/forpt-forinstancev2-sem](https://huggingface.co/datasets/prs-eth/forpt-forinstancev2-sem) | `forinstancev2_sem` |
 | | Instance segmentation | [prs-eth/forpt-forinstancev2-ins](https://huggingface.co/datasets/prs-eth/forpt-forinstancev2-ins) | `forinstancev2_ins` |
 | FOR-species20K | Species classification | [prs-eth/forpt-forspecies20k](https://huggingface.co/datasets/prs-eth/forpt-forspecies20k) | `forspecies20k` |
-| FORage | Age regression | [prs-eth/forpt-forage](https://huggingface.co/datasets/prs-eth/forpt-forage) | `forage` |
+| FOR-age | Age regression | [prs-eth/forpt-forage](https://huggingface.co/datasets/prs-eth/forpt-forage) | `forage` |
 
-Point clouds are packed into `.tar` files, while split lists, metadata CSVs and the FORage `.pth` caches are stored as-is. To download everything and unpack it into the layout above, run the following from the `ForPT` root (requires `pip install -U huggingface_hub`):
+Point clouds are packed into `.tar` files, while split lists, metadata CSVs and the FOR-age `.pth` caches are stored as-is. To download everything and unpack it into the layout above, run the following from the `ForPT` root (requires `pip install -U huggingface_hub`):
 
 ```shell
 mkdir -p data && cd data
@@ -110,7 +110,7 @@ hf download prs-eth/forpt-forinstancev2-sem --repo-type dataset --local-dir fori
 hf download prs-eth/forpt-forinstancev2-ins --repo-type dataset --local-dir forinstancev2_ins
 # FOR-species20K (~168 GB): one tar per species folder in processed/ and processed_8192/
 hf download prs-eth/forpt-forspecies20k --repo-type dataset --local-dir forspecies20k
-# FORage (~13 GB): pc.tar
+# FOR-age (~13 GB): pc.tar
 hf download prs-eth/forpt-forage --repo-type dataset --local-dir forage
 
 # Unpack every tar next to itself, then delete the archive
@@ -143,7 +143,7 @@ FOR-species20K is the largest download. The full-resolution `processed/` folder 
 | Species classification | FOR-species20K | LitePT-scratch | [link](configs/03_forspecies20k/cls-litepts-scratch-allpts.py) | [Download](https://huggingface.co/prs-eth/ForPT/resolve/main/03_forspecies20k/cls-litepts-scratch-allpts/model/model_last.pth) |
 | | | ForPT-linear probing | [link](configs/03_forspecies20k/cls-forpt-lin-allpts.py) | [Download](https://huggingface.co/prs-eth/ForPT/resolve/main/03_forspecies20k/cls-forpt-lin-allpts/model/model_last.pth) |
 | | | ForPT-finetune | [link](configs/03_forspecies20k/cls-forpt-ft-allpts.py) | [Download](https://huggingface.co/prs-eth/ForPT/resolve/main/03_forspecies20k/cls-forpt-ft-allpts/model/model_last.pth) |
-| Age regression | FORage | LitePT-scratch | [link](configs/04_forage/age-litepts-scratch-p100.py) | [Download](https://huggingface.co/prs-eth/ForPT/resolve/main/04_forage/age-litepts-scratch-p100/model/model_best.pth) |
+| Age regression | FOR-age | LitePT-scratch | [link](configs/04_forage/age-litepts-scratch-p100.py) | [Download](https://huggingface.co/prs-eth/ForPT/resolve/main/04_forage/age-litepts-scratch-p100/model/model_best.pth) |
 | | | ForPT-linear probing | [link](configs/04_forage/age-forpt-lin-p100.py) | [Download](https://huggingface.co/prs-eth/ForPT/resolve/main/04_forage/age-forpt-lin-p100/model/model_best.pth) |
 | | | ForPT-finetune | [link](configs/04_forage/age-forpt-ft-p100.py) | [Download](https://huggingface.co/prs-eth/ForPT/resolve/main/04_forage/age-forpt-ft-p100/model/model_best.pth) |
 
@@ -218,7 +218,7 @@ sh scripts/train.sh -g 4 -d 03_forspecies20k -c cls-forpt-lin-allpts -n cls-forp
 sh scripts/train.sh -g 4 -d 03_forspecies20k -c cls-forpt-ft-allpts -n cls-forpt-ft-allpts
 ```
 
-### Age regression (FORage)
+### Age regression (FOR-age)
 ```shell
 # LitePT-scratch
 sh scripts/train.sh -g 4 -d 04_forage -c age-litepts-scratch-p100 -n age-litepts-scratch-p100
@@ -271,7 +271,7 @@ sh scripts/test.sh -g 1 -d 03_forspecies20k -c cls-forpt-ft-allpts -n cls-forpt-
 ```
 The test labels of FOR-species20K are not public, so no metrics are computed. The predicted species of the 2,255 test trees are written to `result/predictions_test.csv` (columns `treeID,predicted_species`), together with a zipped copy, `result/predictions_test.zip`.
 
-### Age regression (FORage)
+### Age regression (FOR-age)
 ```shell
 # LitePT-scratch
 sh scripts/test.sh -g 1 -d 04_forage -c age-litepts-scratch-p100 -n age-litepts-scratch-p100-test -w weights/04_forage/age-litepts-scratch-p100/model/model_best.pth
@@ -280,7 +280,7 @@ sh scripts/test.sh -g 1 -d 04_forage -c age-forpt-lin-p100 -n age-forpt-lin-p100
 # ForPT-finetune
 sh scripts/test.sh -g 1 -d 04_forage -c age-forpt-ft-p100 -n age-forpt-ft-p100-test -w weights/04_forage/age-forpt-ft-p100/model/model_best.pth
 ```
-The test ages of FORage are hidden, so no metrics are computed. The predicted ages of the 254 test trees are written to `result/predictions_test.csv` (columns `sampleID,age_pred`), together with `result/predictions_test.zip`, which can be submitted to the FORage benchmark on Codabench for scoring.
+The test ages of FOR-age are hidden, so no metrics are computed. The predicted ages of the 254 test trees are written to `result/predictions_test.csv` (columns `sampleID,age_pred`), together with `result/predictions_test.zip`, which can be submitted to the FOR-age benchmark on Codabench for scoring.
 
 
 ## Checklist
@@ -311,7 +311,7 @@ If you find this project useful, please cite:
 ```
 
 ## Acknowledgment
-Parts of our code are adapted from [LitePT](https://github.com/prs-eth/LitePT), [Pointcept](https://github.com/Pointcept/Pointcept), [Sonata](https://github.com/facebookresearch/sonata), [ForestFormer3D](https://github.com/SmartForest-no/ForestFormer3D), and [FORage](https://github.com/SingleTree-EU/FORage). We thank the authors for making their code publicly available.
+Parts of our code are adapted from [LitePT](https://github.com/prs-eth/LitePT), [Pointcept](https://github.com/Pointcept/Pointcept), [Sonata](https://github.com/facebookresearch/sonata), [ForestFormer3D](https://github.com/SmartForest-no/ForestFormer3D), and [FOR-age](https://github.com/SingleTree-EU/FORage). We thank the authors for making their code publicly available.
 Part of the compute is supported by the Swiss AI Initiative under projects a0182 and a144 on the Alps supercomputer. 
 
 The project is supported by the Circular Bio-based Europe Joint Undertaking (CBE JU) and its members under Grant Agreement No 101157488 (SingleTree). This project is also funded by the EU Horizon Europe program under Grant Agreement No 101213369 (DVPS) and Grant Agreement No 101131841 (Embed2Scale). Additional funding for Embed2Scale has been provided by the Swiss State Secretariat for Education, Research and Innovation (SERI) and UK Research and Innovation (UKRI).
