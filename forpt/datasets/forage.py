@@ -2,7 +2,6 @@ import os
 import pickle
 import types
 import numpy as np
-import pandas as pd
 import torch
 from torch.utils.data import Dataset
 from copy import deepcopy
@@ -100,6 +99,8 @@ class ForAgeDataset(Dataset):
 
         # Read CSV into a DataFrame
         self.metadata_path = os.path.join(self.data_root, self.metadata_file)
+        import pandas as pd  # here, so that using the pretrained model does not need pandas
+
         self.df = pd.read_csv(self.metadata_path)
         # Optional: filter rows based on `split` column if you have it in the CSV
         if "split" in self.df.columns:

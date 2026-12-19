@@ -1,7 +1,6 @@
 import os
 
 import numpy as np
-import pandas as pd
 import torch
 import torch.nn as nn
 
@@ -75,6 +74,8 @@ def build_age_weight_table(
         ).float()
         _AGE_WEIGHT_CACHE[key] = table
         return table.clone()
+
+    import pandas as pd  # here, so that using the pretrained model does not need pandas
 
     df = pd.read_csv(metadata_path)
     max_age = int(df[target_col].max())

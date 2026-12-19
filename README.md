@@ -26,15 +26,24 @@ University&nbsp;of&nbsp;Zurich
 
 **ForPT** is a self-supervised pretrained point cloud model for forests. We pretrain a [LitePT](https://github.com/prs-eth/LitePT) backbone on a large corpus of unlabeled airborne (ALS), UAV (ULS) and mobile (MLS) laser scans covering diverse forest ecosystems, and evaluate it on four forestry tasks: semantic segmentation, instance segmentation, tree species classification and tree age regression. Self-supervised pretraining accelerates convergence, improves performance when annotations are scarce, and transfers better than task-specific supervised pretraining.
 
-## Preparation
+## Environment
+ForPT relies on [LitePT](https://github.com/prs-eth/LitePT). Follow the [instructions in the LitePT repository](https://github.com/prs-eth/LitePT#environment) to install the environment for LitePT. This is all you need to use the pretrained model; [Training](#training) needs a few more packages.
 
-### Environment
-ForPT relies on [LitePT](https://github.com/prs-eth/LitePT). Follow the [instructions in the LitePT repository](https://github.com/prs-eth/LitePT#environment) to install the environment for LitePT. Then install the few additional packages used by ForPT:
-```shell
-pip install pandas matplotlib seaborn tqdm
+## Use ForPT in Your Project
+
+### Pretrained backbone (via PyTorch Hub)
+Load the pretrained ForPT encoder in one line and turn any forest point cloud into per-point features, e.g. for clustering, retrieval, or as input to your own model. The weights are downloaded from [Hugging Face](https://huggingface.co/prs-eth/ForPT) on first use. This requires the environment above and a CUDA GPU:
+```python
+import numpy as np
+import torch
+
+model = torch.hub.load("prs-eth/ForPT", "forpt")
+xyz = np.load("your_plot.npy")[:, :3]  # (N, 3) array of x, y, z in metres
+feat = model(xyz)                      # (N, 1008) tensor: one feature per input point
 ```
+The features concatenate all encoder stages, unpooled to the 5 cm input voxels. The encoder itself is `model.encoder`. From a local clone, use `torch.hub.load("path/to/ForPT", "forpt", source="local")`.
 
-### Data
+## Data
 All data should be placed in `ForPT/data`, organized as expected by the configs:
 
 ```
@@ -120,6 +129,11 @@ hf download prs-eth/ForPT --local-dir weights --exclude ".gitattributes" --exclu
 ```
 
 ## Training
+
+Training and testing need a few packages on top of the [environment](#environment):
+```shell
+pip install pandas matplotlib seaborn tqdm
+```
 
 Configs are grouped by task under `configs/`. The `-d` flag of `scripts/train.sh` selects the config folder, and experiments are saved to `exp/${FOLDER}/${EXP_NAME}_<time>`, where `<time>` is the start time of the run. To resume an interrupted run from its last checkpoint, pass its full name and `-r true`, e.g. `-n semseg-forpt-ft-p100_2026-01-01-12-00-00 -r true`.
 
