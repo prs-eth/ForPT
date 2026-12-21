@@ -29,7 +29,8 @@ University&nbsp;of&nbsp;Zurich
 ## Environment
 ForPT relies on [LitePT](https://github.com/prs-eth/LitePT). Follow the [instructions in the LitePT repository](https://github.com/prs-eth/LitePT#environment) to install the environment for LitePT. This is all you need to use the pretrained model; [Training](#training) needs a few more packages.
 
-## Use ForPT in Your Project
+## Getting Started
+To try ForPT without installing anything, use our [Hugging Face demo](https://huggingface.co/spaces/prs-eth/ForPT): pick an example or upload your own point cloud, and explore the pretrained features and try the fine-tuned models in your browser.
 
 ### Pretrained backbone (via PyTorch Hub)
 Load the pretrained ForPT encoder in one line and turn any forest point cloud into per-point features, e.g. for clustering, retrieval, or as input to your own model. The weights are downloaded from [Hugging Face](https://huggingface.co/prs-eth/ForPT) on first use. This requires the environment above and a CUDA GPU:
@@ -43,6 +44,8 @@ model = torch.hub.load("prs-eth/ForPT", "forpt")
 feat = model(xyz)                             # (N, 1008) tensor: one feature per input point
 ```
 The features concatenate all encoder stages, unpooled to the 5 cm input voxels. The encoder itself is `model.encoder`. From a local clone, use `torch.hub.load("path/to/ForPT", "forpt", source="local")`.
+
+The notebook [`01_pretrained_backbone.ipynb`](notebooks/01_pretrained_backbone.ipynb) explores the features on a forest plot and on single trees: PCA, KNN semantic segmentation and KNN species classification without training, and a similarity map that shows how the features match the same tree parts across trees (click a point to query it).
 
 ### Fine-tuned models (via PyTorch Hub)
 The ForPT-finetune models of the [Model Zoo](#model-zoo) load the same way and take raw points, with the preprocessing of their test configs built in:
@@ -67,6 +70,7 @@ prob = species(tree_xyz)           # (33,) probabilities over species.classes
 age = torch.hub.load("prs-eth/ForPT", "forpt_age")
 years = age(tree_xyz)              # predicted age in years
 ```
+The notebook [`02_finetuned_models.ipynb`](notebooks/02_finetuned_models.ipynb) chains these models on a forest plot: it segments the trees, then predicts the species of every tree and the age of every spruce and pine.
 
 ## Data
 All data should be placed in `ForPT/data`, organized as expected by the configs:
