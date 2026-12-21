@@ -282,17 +282,9 @@ sh scripts/test.sh -g 1 -d 04_forage -c age-forpt-ft-p100 -n age-forpt-ft-p100-t
 ```
 The test ages of FOR-age are hidden, so no metrics are computed. The predicted ages of the 254 test trees are written to `result/predictions_test.csv` (columns `sampleID,age_pred`), together with `result/predictions_test.zip`, which can be submitted to the FOR-age benchmark on Codabench for scoring.
 
-
-## Checklist
-- [x] Release pretrained models.
-- [x] Release pretraining code and configs.
-- [x] Release semantic segmentation, species classification and age regression code.
-- [x] Release instance segmentation code.
-
-
 ## Citation
 
-If you find this project useful, please cite:
+If you find this repository useful, please consider giving a star ⭐ and citing:
 ```
 @article{yue2026forpt,
     title={Toward a foundation model for forest point clouds},
