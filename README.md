@@ -45,7 +45,7 @@ feat = model(xyz)                             # (N, 1008) tensor: one feature pe
 ```
 The features concatenate all encoder stages, unpooled to the 5 cm input voxels. The encoder itself is `model.encoder`. From a local clone, use `torch.hub.load("path/to/ForPT", "forpt", source="local")`.
 
-The notebook [`01_pretrained_backbone.ipynb`](notebooks/01_pretrained_backbone.ipynb) explores the features on a forest plot and on single trees: PCA, KNN semantic segmentation and KNN species classification without training, and a similarity map that shows how the features match the same tree parts across trees (click a point to query it).
+The notebook [`01_pretrained_backbone.ipynb`](notebooks/01_pretrained_backbone.ipynb) [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/prs-eth/ForPT/blob/main/notebooks/01_pretrained_backbone.ipynb) explores the features on a forest plot and on single trees: PCA, KNN semantic segmentation and KNN species classification without training, and a similarity map that shows how the features match the same tree parts across trees (click a point to query it).
 
 ### Fine-tuned models (via PyTorch Hub)
 The ForPT-finetune models of the [Model Zoo](#model-zoo) load the same way and take raw points, with the preprocessing of their test configs built in:
@@ -70,7 +70,7 @@ prob = species(tree_xyz)           # (33,) probabilities over species.classes
 age = torch.hub.load("prs-eth/ForPT", "forpt_age")
 years = age(tree_xyz)              # predicted age in years
 ```
-The notebook [`02_finetuned_models.ipynb`](notebooks/02_finetuned_models.ipynb) chains these models on a forest plot: it segments the trees, then predicts the species of every tree and the age of every spruce and pine.
+The notebook [`02_finetuned_models.ipynb`](notebooks/02_finetuned_models.ipynb) [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/prs-eth/ForPT/blob/main/notebooks/02_finetuned_models.ipynb) chains these models on a forest plot: it segments the trees, then predicts the species of every tree and the age of every spruce and pine.
 
 ## Data
 All data should be placed in `ForPT/data`, organized as expected by the configs:
