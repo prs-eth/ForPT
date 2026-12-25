@@ -15,6 +15,16 @@ try:
 except ImportError:
     flash_attn = None
 
+_FLASH_OK = {}
+
+
+def _flash_ok(device):
+    """flash-attention is installed and runs on this device (a CUDA GPU of Ampere or newer); cached."""
+    if device not in _FLASH_OK:
+        _FLASH_OK[device] = (flash_attn is not None and device.type == "cuda"
+                             and torch.cuda.get_device_capability(device)[0] >= 8)
+    return _FLASH_OK[device]
+
 from forpt.models.builder import MODELS
 from forpt.models.utils.misc import offset2bincount
 from forpt.models.utils.structure import Point
@@ -247,19 +257,37 @@ class PointROPEAttention(PointModule):
             dim=1,
         )  # [N, 3, H, head_dim]
 
-        if flash_attn is None:
-            raise ImportError(
-                "LitePT forward requires flash_attn, but it is not installed. "
-                "Please install flash_attn to run LitePT attention."
-            )
-
-        feat = flash_attn.flash_attn_varlen_qkvpacked_func(
-            qkv_rotated,
-            cu_seqlens,
-            max_seqlen=self.patch_size,
-            dropout_p=self.attn_drop if self.training else 0,
-            softmax_scale=self.scale,
-        ).reshape(-1, C)
+        if _flash_ok(qkv_rotated.device):
+            feat = flash_attn.flash_attn_varlen_qkvpacked_func(
+                qkv_rotated,
+                cu_seqlens,
+                max_seqlen=self.patch_size,
+                dropout_p=self.attn_drop if self.training else 0,
+                softmax_scale=self.scale,
+            ).reshape(-1, C)
+        else:
+            # without flash-attention (not installed, or a GPU older than Ampere such as the T4 of free
+            # Colab): the same attention with torch, patch by patch. Patches have the patch size, except
+            # a cloud with fewer points, which forms one shorter patch, so they go in groups of equal length.
+            # The memory-efficient kernel needs a head size divisible by 8 (ours is 18): we pad the heads
+            # with zeros, which changes no attention weight (the scale is given explicitly).
+            D = C // H
+            qkv_pad = nn.functional.pad(qkv_rotated, (0, -D % 8))  # [N, 3, H, head_dim padded]
+            lengths = cu_seqlens.diff()
+            feat = torch.empty_like(qkv_rotated[:, 0])  # [N, H, head_dim]
+            for length in lengths.unique().tolist():
+                group = lengths == length
+                if group.all():  # all patches of one length: a view, no copy
+                    idx = slice(None)
+                else:
+                    starts = cu_seqlens[:-1][group].long()
+                    idx = (starts[:, None] + torch.arange(length, device=starts.device)).reshape(-1)
+                q_, k_, v_ = qkv_pad[idx].reshape(-1, length, *qkv_pad.shape[1:]).permute(2, 0, 3, 1, 4)
+                o = nn.functional.scaled_dot_product_attention(
+                    q_, k_, v_, dropout_p=self.attn_drop if self.training else 0, scale=self.scale
+                )  # [patches, H, length, head_dim padded]
+                feat[idx] = o[..., :D].transpose(1, 2).reshape(-1, H, D)
+            feat = feat.reshape(-1, C)
 
         feat = feat.to(qkv.dtype)
         feat = feat[inverse]
